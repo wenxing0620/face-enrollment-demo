@@ -1,0 +1,24 @@
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+*.zip
+fonts/
+.env
+.env.*
+*.key
+*.pem
+models/*.onnx
+models/*.part
+# Never commit biometric data, local results, or captures.
+data/
+private/
+*.npz
+*.npy
+*.npz.tmp
+*.csv
+*.jpg
+*.jpeg
+*.png
+*.mov
+*.mp4
