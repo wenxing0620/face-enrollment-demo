@@ -1,9 +1,12 @@
 """Only this setup script uses the network. The camera app only verifies files."""
 import hashlib
+from http.client import HTTPException
 from pathlib import Path
 import shutil
 import sys
-from urllib.request import urlopen
+from time import sleep
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 FOLDER = Path(__file__).resolve().parent / "models"
 BASE = "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models"
@@ -30,6 +33,32 @@ def model_paths():
     return tuple(str(FOLDER / name) for name in MODELS)
 
 
+def download_part(url, part):
+    for attempt in range(1, 4):
+        offset = part.stat().st_size if attempt > 1 and part.exists() else 0
+        request = Request(url)
+        if offset:
+            request.add_header("Range", f"bytes={offset}-")
+        try:
+            with urlopen(request, timeout=60) as src:
+                # A server ignoring Range sends the full file. Start over in that case.
+                resume = getattr(src, "status", 200) == 206
+                if resume and not src.getheader("Content-Range", "").startswith(f"bytes {offset}-"):
+                    raise ValueError("模型下载的续传位置不符")
+                with part.open("ab" if resume else "wb") as dst:
+                    shutil.copyfileobj(src, dst, length=64 * 1024)
+                if getattr(src, "length", 0):
+                    raise ConnectionError("模型下载提前结束")
+            return
+        except HTTPError:
+            raise
+        except (URLError, TimeoutError, ConnectionError, HTTPException) as exc:
+            if attempt == 3:
+                raise
+            print(f"Download interrupted ({exc}). Retrying [{attempt + 1}/3] ...", flush=True)
+            sleep(attempt)
+
+
 def download():
     FOLDER.mkdir(exist_ok=True)
     for name, digest in MODELS.items():
@@ -39,8 +68,7 @@ def download():
             folder = name.rsplit("_", 1)[0]
             try:
                 print(f"Downloading {name} ...", flush=True)
-                with urlopen(f"{BASE}/{folder}/{name}", timeout=60) as src, part.open("wb") as dst:
-                    shutil.copyfileobj(src, dst)
+                download_part(f"{BASE}/{folder}/{name}", part)
                 if not valid(part, digest):
                     raise ValueError(f"{name} SHA-256 不符，已放弃安装")
                 part.replace(target)
@@ -52,5 +80,5 @@ def download():
 if __name__ == "__main__":
     try:
         download()
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, HTTPException) as exc:
         sys.exit(f"模型准备失败，请重试或按 README 手动下载。{exc}")

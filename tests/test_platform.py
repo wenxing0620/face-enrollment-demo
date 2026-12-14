@@ -45,3 +45,18 @@ class PlatformTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "SHA-256"):
                 model_files.download()
             self.assertEqual(list(Path(tmp).iterdir()), [])
+
+    @patch("model_files.sleep")
+    def test_interrupted_download(self, _sleep):
+        for status in (206, 200):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as tmp:
+                part = Path(tmp) / "model.part"
+                first = io.BytesIO()
+                first.read = Mock(side_effect=[b"abc", TimeoutError()])
+                second = io.BytesIO(b"def" if status == 206 else b"abcdef")
+                second.status = status
+                second.getheader = Mock(return_value="bytes 3-5/6")
+                with patch.object(model_files, "urlopen", side_effect=[first, second]) as fetch:
+                    model_files.download_part("https://example.org/model", part)
+                self.assertEqual(fetch.call_args.args[0].get_header("Range"), "bytes=3-")
+                self.assertEqual(part.read_bytes(), b"abcdef")

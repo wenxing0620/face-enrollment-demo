@@ -2,7 +2,7 @@
 
 Python 3.11 单机课程原型，Windows 10/11 x64 与 macOS 共用 `app.py` 和一个 OpenCV 窗口。一次只识别一人。无需服务器、账号或重新训练 CNN。
 
-**验证状态**　原 Mac 版已由组员手测。适配后的版本已在 Mac 做离线自检和模拟测试，**待 Windows 实测**。真人准确率、误认率和最终阈值未测。
+**验证状态**　原 Mac 版已由组员手测。适配后已在 Mac 和 Windows 上通过离线自检和模拟测试。Windows 摄像头仍待实测，真人准确率、误认率和最终阈值未测。
 
 ## Windows 10/11 快速启动
 
@@ -30,19 +30,21 @@ Python 3.11 单机课程原型，Windows 10/11 x64 与 macOS 共用 `app.py` 和
 
 ```bat
 py -3.11 -m venv .venv
-.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements.txt
+.venv\Scripts\python.exe -m pip install --timeout 120 --only-binary=:all: -r requirements.txt
 .venv\Scripts\python.exe model_files.py
 .venv\Scripts\python.exe app.py --check
 .venv\Scripts\python.exe app.py --camera 0
 ```
 
+- 如果 pip 报 `ReadTimeoutError`，说明下载依赖时网络读取超时。启动脚本将超时时间设为 120 秒，安装最多尝试 3 次。若仍失败，等网络稳定后重新执行 `.\start.cmd --setup`，无需删除 `.venv`。
+- 如果访问 PyPI 持续超时，可在 PowerShell 中执行 `.\.venv\Scripts\python.exe -m pip install --index-url https://pypi.tuna.tsinghua.edu.cn/simple --timeout 120 --only-binary=:all: -r requirements.txt`，仅本次安装使用清华镜像。完成后再执行 `.\start.cmd --setup`。
 - 摄像头打不开时，关闭占用摄像头的其他软件，检查 Windows 设置中的相机隐私权限，允许桌面应用使用相机。再尝试 `--camera 1` 或 `--camera 2`。程序按同一编号先尝试 DirectShow，失败后尝试 Media Foundation。
 - 若未找到中文字体，安装简体中文字体，或将有权使用且含中文字形的 TTF 放在项目的 `fonts/chinese.ttf`。默认依次查找微软雅黑、黑体、宋体。
 - 若窗口无法创建，确认使用本项目的虚拟环境和 `opencv-python`，不要混装 `opencv-python-headless`。输入编号前点击窗口并切到英文输入法。
 
 ## 模型准备
 
-源码 ZIP 不含权重。首次执行 `model_files.py` 会从 OpenCV Zoo 下载模型到项目内的 `models/`。已存在且校验正确的文件会复用。模型准备好后可离线运行，识别程序本身不联网。
+源码 ZIP 不含权重。首次执行 `model_files.py` 会从 OpenCV Zoo 下载模型到项目内的 `models/`。下载超时时会自动重试两次，服务器支持时可在本次运行中断点续传。已存在且校验正确的文件会复用。模型准备好后可离线运行，识别程序本身不联网。
 
 下载失败时可从下表手动下载，或从已准备好的 Mac **只复制这两个 ONNX 文件**。在 `app.py` 旁新建 `models` 文件夹，保留原文件名。文件必须是完整二进制模型，不能是网页或 Git LFS 指针。再次运行 `.\start.cmd --setup` 或在已安装依赖时运行 `.\start.cmd --check`。
 
